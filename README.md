@@ -24,6 +24,29 @@
 фото → detection → alignment → recognition → эмбеддинг
 ```
 
+## Данные для baseline
+
+| Набор | Фото и строки CSV | Скачать |
+|---|---|---|
+| `clean` | 202 380 очищенных оригиналов, 1,44 ГБ | [ZIP](https://drive.google.com/file/d/1XJqTnvKl6mwhmeLzvpdhFXcvkTrTEApp/view) · [CSV](https://drive.google.com/file/d/1Hb_pZV1avL7C7_NKaN1xAvySSaYMilzB/view) |
+| `augmentation_flip` | 60 714 горизонтальных отражений, 895 МБ | [ZIP](https://drive.google.com/file/d/1HmyOtqoAqWWEtO6NnfvFXdWBvkz3i_GZ/view) · [CSV](https://drive.google.com/file/d/1J1y97pKN4HeEoecxbrT0J5-u5ZoJHBlx/view) |
+| `augmentation_brightness` | 60 714 снимков с яркостью 70%, 693 МБ | [ZIP](https://drive.google.com/file/d/1V3ueWm8SpFr9r-Y-sxLGy7CXFiiec3s5/view) · [CSV](https://drive.google.com/file/d/1foKI8rmD9fweBoXN8dU8BmUUKU3ZPJc8/view) |
+
+Во всех CSV одинаковые 66 колонок; `image_id` — имя JPG без пути (`_af` для flip, `_ab` для яркости). Координаты после flip не пересчитаны — используем наборы для recognition.
+
+Пример загрузки одной CSV из корня репозитория:
+
+```python
+import gdown
+import pandas as pd
+
+url = "https://drive.google.com/file/d/1Hb_pZV1avL7C7_NKaN1xAvySSaYMilzB/view"
+csv_path = gdown.download(url, output=".cache/data/clean/")
+data = pd.read_csv(csv_path)
+```
+
+Либо запустите [augmentation.ipynb](notebooks/checkpoint_3/augmentation.ipynb) сверху вниз: он скачает исходники из [raw](https://drive.google.com/drive/folders/1KJE-qj5pjT4jK05rRbJJ2n2uupxiU7Ph), выполнит очистку и аугментации, оставит CSV и ZIP в `.cache/data/`. Распакованные папки JPG в конце удаляются.
+
 ## Особенности проекта
 
 - **Исследования.** Разбираем статьи по face recognition, воспроизводим описанные подходы и проверяем их в экспериментах.
