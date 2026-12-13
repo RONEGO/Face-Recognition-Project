@@ -6,7 +6,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from face_service.db import Experiment, db_session
-from face_service.models import ExperimentInfo, ExperimentResult, ServiceInfo
+from face_service.models import (
+    ExperimentInfo,
+    ExperimentResult,
+    ForwardRequest,
+    ForwardResponse,
+    ModelInfo,
+    ServiceInfo,
+)
+from face_service.predictors import predictor_resolver
 
 app = FastAPI(title="Face Recognition", version="0.1.0")
 DbSession = Annotated[Session, Depends(db_session)]
@@ -23,7 +31,26 @@ def info() -> ServiceInfo:
         name="Face Recognition",
         purpose="Сравнение моделей на CelebA и предсказание identity по готовым признакам.",
         input_format="json",
-        models=[],
+        models=[
+            ModelInfo(id=predictor.id, feature_names=predictor.feature_names)
+            for predictor in predictor_resolver.predictors.values()
+        ],
+    )
+
+
+@app.post(
+    "/forward",
+    response_model=ForwardResponse,
+    summary="Предсказание по готовым признакам",
+    tags=["models"],
+)
+def forward(request: ForwardRequest) -> ForwardResponse:
+    feature_names = [feature.name for feature in request.features]
+    predictor = predictor_resolver.resolve(request.model_id, feature_names)
+    feature_values = [feature.value for feature in request.features]
+    return ForwardResponse(
+        model_id=request.model_id,
+        identity=predictor.predict(feature_values),
     )
 
 

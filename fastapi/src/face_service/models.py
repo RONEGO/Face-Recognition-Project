@@ -1,12 +1,11 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat
 
 
 class ModelInfo(BaseModel):
     id: str
-    feature_count: int
-    mock: bool
+    feature_names: list[str]
 
 
 class ServiceInfo(BaseModel):
@@ -14,6 +13,23 @@ class ServiceInfo(BaseModel):
     purpose: str
     input_format: Literal["json"]
     models: list[ModelInfo]
+
+
+class FeatureValue(BaseModel):
+    name: str
+    value: StrictFloat
+
+
+class ForwardRequest(BaseModel):
+    model_id: str = Field(examples=["dummy"])
+    features: list[FeatureValue] = Field(
+        description="Имена и значения признаков в порядке из feature_names в /info.",
+    )
+
+
+class ForwardResponse(BaseModel):
+    model_id: str
+    identity: int
 
 
 class ExperimentInfo(BaseModel):
