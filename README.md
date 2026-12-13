@@ -47,16 +47,15 @@ data = pd.read_csv(csv_path)
 
 Либо запустите [augmentation.ipynb](notebooks/checkpoint_3/augmentation.ipynb) сверху вниз: он скачает исходники из [raw](https://drive.google.com/drive/folders/1KJE-qj5pjT4jK05rRbJJ2n2uupxiU7Ph), выполнит очистку и аугментации, оставит CSV и ZIP в `.cache/data/`. Распакованные папки JPG в конце удаляются.
 
-## Локальный запуск API
-
-Нужны `uv` и Python 3.12 или новее. Из корня:
+## Локальный запуск API и базы данных
 
 ```bash
 cd fastapi
+uv run --locked alembic upgrade head
 uv run --locked uvicorn face_service.main:app --reload
 ```
 
-`uv` создаст окружение сервиса и установит версии из `uv.lock`.
+Локальная база SQLite хранится в `fastapi/data.db`.
 
 [Swagger UI](http://127.0.0.1:8000/docs)
 
