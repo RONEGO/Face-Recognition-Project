@@ -1,12 +1,12 @@
+import os
 from collections.abc import Iterator
-from pathlib import Path
 
 from sqlalchemy import Float, create_engine
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
-CACHE_DIR = Path(".cache")
-CACHE_DIR.mkdir(exist_ok=True)
-engine = create_engine(f"sqlite:///{CACHE_DIR / 'data.db'}")
+DATA_DB = os.getenv("DATA_DB") or "data.db"
+engine = create_engine(URL.create("sqlite", database=DATA_DB))
 
 
 def db_session() -> Iterator[Session]:

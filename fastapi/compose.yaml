@@ -1,0 +1,12 @@
+services:
+  api:
+    build: .
+    environment:
+      DATA_DB: "${DATA_DB:-data.db}"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - sqlite_data:/data
+
+volumes:
+  sqlite_data:
