@@ -15,7 +15,8 @@ def test_info() -> None:
 
 
 def test_auth_failed(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setattr("face_service.main.auth_repository", AuthRepository(token=AuthTokenMock()))
+    repository = AuthRepository(token=AuthTokenMock())
+    monkeypatch.setattr("face_service.auth.auth_repository", repository)
 
     with TestClient(app) as client:
         response = client.post("/forward", json={"model_id": "dummy", "features": []})
@@ -29,7 +30,8 @@ def test_auth_failed(monkeypatch: MonkeyPatch) -> None:
 
 
 def test_auth_success(monkeypatch: MonkeyPatch) -> None:
-    monkeypatch.setattr("face_service.main.auth_repository", AuthRepository(token=AuthTokenMock()))
+    repository = AuthRepository(token=AuthTokenMock())
+    monkeypatch.setattr("face_service.auth.auth_repository", repository)
 
     with TestClient(app) as client:
         response = client.post(
@@ -52,3 +54,9 @@ def test_auth_success(monkeypatch: MonkeyPatch) -> None:
             json={"model_id": "dummy", "features": []},
         )
         assert response.status_code == 200
+
+
+def test_invalid_metric() -> None:
+    with TestClient(app) as client:
+        response = client.get("/models/compare", params={"metric": "unknown"})
+        assert response.status_code == 422

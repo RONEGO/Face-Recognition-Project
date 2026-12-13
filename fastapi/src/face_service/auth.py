@@ -25,7 +25,11 @@ class AuthToken(AuthTokenProtocol):
 
     def issue(self, username: str) -> str:
         return jwt.encode(
-            {"sub": username, "jti": token_urlsafe(), "exp": datetime.now(UTC) + TOKEN_LIFETIME},
+            {
+                "sub": username,
+                "jti": token_urlsafe(),
+                "exp": datetime.now(UTC) + TOKEN_LIFETIME,
+            },
             self.secret,
             algorithm=JWT_ALGORITHM,
         )
