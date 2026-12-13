@@ -2,22 +2,28 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import PlainTextResponse
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from face_service.auth import HTTP_BEARER, auth_repository
 from face_service.db import Experiment, db_session
 from face_service.models import (
+    AuthCredentials,
     ExperimentInfo,
     ExperimentResult,
     ForwardRequest,
     ForwardResponse,
     ModelInfo,
+    RegisteredUser,
     ServiceInfo,
+    TokenResponse,
 )
 from face_service.predictors import predictor_resolver
 
 app = FastAPI(title="Face Recognition", version="0.1.0")
 DbSession = Annotated[Session, Depends(db_session)]
+BearerToken = Annotated[HTTPAuthorizationCredentials, Depends(HTTP_BEARER)]
 
 
 @app.get("/health", response_class=PlainTextResponse, summary="Проверка доступности сервиса")
@@ -39,12 +45,45 @@ def info() -> ServiceInfo:
 
 
 @app.post(
+    "/auth/register",
+    response_model=RegisteredUser,
+    status_code=201,
+    summary="Зарегистрировать пользователя",
+    tags=["auth"],
+)
+def auth_register(request: AuthCredentials) -> RegisteredUser:
+    auth_repository.register(
+        username=request.username,
+        password=request.password,
+    )
+    return RegisteredUser(username=request.username)
+
+
+@app.post(
+    "/auth/token",
+    response_model=TokenResponse,
+    summary="Получить JWT",
+    tags=["auth"],
+)
+def auth_token(request: AuthCredentials) -> TokenResponse:
+    access_token = auth_repository.create_token(
+        username=request.username,
+        password=request.password,
+    )
+    return TokenResponse(access_token=access_token)
+
+
+@app.post(
     "/forward",
     response_model=ForwardResponse,
     summary="Предсказание по готовым признакам",
     tags=["models"],
 )
-def forward(request: ForwardRequest) -> ForwardResponse:
+def forward(
+    request: ForwardRequest,
+    token: BearerToken,
+) -> ForwardResponse:
+    auth_repository.require_token(token.credentials)
     feature_names = [feature.name for feature in request.features]
     predictor = predictor_resolver.resolve(request.model_id, feature_names)
     feature_values = [feature.value for feature in request.features]
@@ -61,8 +100,10 @@ def forward(request: ForwardRequest) -> ForwardResponse:
     tags=["experiments"],
 )
 def experiments(
-    session: DbSession
+    session: DbSession,
+    token: BearerToken,
 ) -> list[Experiment]:
+    auth_repository.require_token(token.credentials)
     query = select(Experiment).order_by(Experiment.id)
     return list(session.scalars(query))
 

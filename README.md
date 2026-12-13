@@ -55,9 +55,13 @@ uv run --locked alembic upgrade head
 uv run --locked uvicorn face_service.main:app --reload
 ```
 
-Локальная база SQLite хранится в `fastapi/data.db`.
+[Swagger UI](http://127.0.0.1:8000/docs):
 
-[Swagger UI](http://127.0.0.1:8000/docs)
+1. Создайте пользователя через `POST /auth/register`.
+2. С теми же логином и паролем вызовите `POST /auth/token`.
+3. Вставьте `access_token` в **Authorize** и вызовите `GET /experiments` или `POST /forward`.
+
+Пользователи и токены хранятся в памяти и сбрасываются при перезапуске.
 
 ## Особенности проекта
 
