@@ -1,9 +1,15 @@
-from fastapi import FastAPI
-from fastapi.responses import PlainTextResponse
+from typing import Annotated, Literal
 
-from face_service.models import ServiceInfo
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import PlainTextResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from face_service.db import Experiment, db_session
+from face_service.models import ExperimentInfo, ExperimentResult, ServiceInfo
 
 app = FastAPI(title="Face Recognition", version="0.1.0")
+DbSession = Annotated[Session, Depends(db_session)]
 
 
 @app.get("/health", response_class=PlainTextResponse, summary="Проверка доступности сервиса")
@@ -19,3 +25,47 @@ def info() -> ServiceInfo:
         input_format="json",
         models=[],
     )
+
+
+@app.get(
+    "/experiments",
+    response_model=list[ExperimentInfo],
+    summary="Список экспериментов",
+    tags=["experiments"],
+)
+def experiments(
+    session: DbSession
+) -> list[Experiment]:
+    query = select(Experiment).order_by(Experiment.id)
+    return list(session.scalars(query))
+
+
+@app.get(
+    "/experiments/{experiment_id}/metrics",
+    response_model=ExperimentResult,
+    summary="Метрики эксперимента",
+    tags=["experiments"],
+)
+def experiment_metrics(
+    session: DbSession,
+    experiment_id: int,
+) -> Experiment:
+    experiment = session.get(Experiment, experiment_id)
+    if experiment is None:
+        raise HTTPException(status_code=404, detail="Эксперимент не найден")
+    return experiment
+
+
+@app.get(
+    "/models/compare",
+    response_model=list[ExperimentResult],
+    summary="Сравнение моделей",
+    tags=["experiments"],
+)
+def models_compare(
+    session: DbSession,
+    metric: Literal["macro_f1", "accuracy", "roc_auc"],
+) -> list[Experiment]:
+    metric_column = getattr(Experiment, metric)
+    query = select(Experiment).order_by(metric_column.desc(), Experiment.id)
+    return list(session.scalars(query))
