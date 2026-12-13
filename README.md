@@ -47,6 +47,25 @@ data = pd.read_csv(csv_path)
 
 Либо запустите [augmentation.ipynb](notebooks/checkpoint_3/augmentation.ipynb) сверху вниз: он скачает исходники из [raw](https://drive.google.com/drive/folders/1KJE-qj5pjT4jK05rRbJJ2n2uupxiU7Ph), выполнит очистку и аугментации, оставит CSV и ZIP в `.cache/data/`. Распакованные папки JPG в конце удаляются.
 
+## Запуск через Docker Compose
+
+Запустите Docker и выполните из корня репозитория.
+
+```bash
+cd fastapi
+docker compose up --build
+```
+
+При старте контейнер применит миграции Alembic и запустит API. По умолчанию `DATA_DB=data.db`, и файл создаётся в рабочей папке контейнера `/data`, подключённой к тому `sqlite_data`. Файл `.env` для запуска не нужен.
+
+[Swagger UI](http://127.0.0.1:8000/docs):
+
+1. Создайте пользователя через `POST /auth/register`.
+2. С теми же логином и паролем вызовите `POST /auth/token`.
+3. Вставьте `access_token` в **Authorize** и вызовите `GET /experiments` или `POST /forward`.
+
+Пользователи и токены хранятся в памяти и сбрасываются при перезапуске.
+
 ## Особенности проекта
 
 - **Исследования.** Разбираем статьи по face recognition, воспроизводим описанные подходы и проверяем их в экспериментах.
