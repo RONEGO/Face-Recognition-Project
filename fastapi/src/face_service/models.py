@@ -35,7 +35,7 @@ class ForwardRequest(BaseModel):
 
 class ImageForwardRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    model_id: str = Field(examples=["smallresnet"])
+    model_id: str = Field(examples=["smallresnet", "hog-logreg"])
     image_base64: str = Field(
         min_length=1,
         max_length=4 * ((MAX_IMAGE_BYTES + 2) // 3),

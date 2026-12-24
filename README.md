@@ -172,6 +172,39 @@ predictor_resolver.register(augmented)
 `POST /forward` вместе с `image_base64` и сверьте результат в ноутбуке с
 этим же чекпойнтом.
 
+### Предсказание HOG + PCA + LogReg по фотографии
+
+`POST /forward` также поддерживает классическую ML-модель из
+[baseline_ml.ipynb](notebooks/checkpoint_3/baseline_ml.ipynb) с
+`model_id: "hog-logreg"` и полем `image_base64` (JPEG или PNG, до 5 МиБ и
+16 Мп). Как и в ноутбуке, сервис декодирует фото через OpenCV, изменяет размер
+до 128 × 128 (`cv2.INTER_AREA`), переводит в градации серого, применяет
+`CLAHE(clipLimit=2.0, tileGridSize=(8, 8))` и извлекает 8100 признаков HOG
+(`orientations=9`, `pixels_per_cell=(8, 8)`, `cells_per_block=(2, 2)`,
+`block_norm="L2-Hys"`, `transform_sqrt=True`), после чего передаёт вектор в
+сохранённый `sklearn.pipeline.Pipeline` (`StandardScaler → PCA → LogisticRegression`).
+
+Обученный пайплайн
+[clf_logreg_pipeline.joblib](fastapi/src/face_service/weights/clf_logreg_pipeline.joblib)
+входит в репозиторий и Docker-образ (`scikit-learn==1.6.1`).
+
+```bash
+TOKEN='вставьте-свой-access_token'
+python3 -c '
+import base64, json
+from pathlib import Path
+photo = Path("data_sample/037704.jpg").read_bytes()
+print(json.dumps({"model_id": "hog-logreg", "image_base64": base64.b64encode(photo).decode("ascii")}))
+' | curl -sS http://127.0.0.1:8000/forward \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @-
+```
+
+Ожидаемый ответ — `{"model_id":"hog-logreg","identity":8944}`.
+Для `data_sample/040732.jpg` ожидаемый `identity` — `2758`. Оба значения
+совпадают с инференсом [clf_logreg_pipeline.joblib](fastapi/src/face_service/weights/clf_logreg_pipeline.joblib)
+по функциям из `baseline_ml.ipynb` и проверяются в
+[тесте маршрута](fastapi/tests/test_hog_logreg.py).
+
 ### Запись результатов и страницы экспериментов
 
 Для `POST /experiments` передайте JWT из `POST /auth/token`. Пример содержит

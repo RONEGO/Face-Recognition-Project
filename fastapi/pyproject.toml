@@ -13,6 +13,10 @@ dependencies = [
     "numpy>=2,<3",
     "pillow>=12,<13",
     "torch==2.11.0",
+    "joblib>=1.4,<2",
+    "opencv-python-headless>=4.11,<5",
+    "scikit-image>=0.25,<1",
+    "scikit-learn==1.6.1",
 ]
 
 [[tool.uv.index]]
@@ -37,3 +41,7 @@ select = ["E", "F", "I"]
 python_version = "3.12"
 strict = true
 files = ["src", "migrations", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["cv2", "joblib", "skimage.*", "sklearn.*"]
+ignore_missing_imports = true
