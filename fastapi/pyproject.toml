@@ -1,0 +1,47 @@
+[project]
+name = "face-service"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "pydantic>=2,<3",
+    "uvicorn",
+    "sqlalchemy>=2,<3",
+    "psycopg[binary]>=3.2,<4",
+    "alembic",
+    "pyjwt>=2.10,<3",
+    "numpy>=2,<3",
+    "pillow>=12,<13",
+    "torch==2.11.0",
+    "joblib>=1.4,<2",
+    "opencv-python-headless>=4.11,<5",
+    "scikit-image>=0.25,<1",
+    "scikit-learn==1.6.1",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["httpx", "mypy", "pytest", "ruff"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "migrations", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["cv2", "joblib", "skimage.*", "sklearn.*"]
+ignore_missing_imports = true
