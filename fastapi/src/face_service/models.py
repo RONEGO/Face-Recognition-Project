@@ -2,11 +2,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat
 
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
 
 # Информация о сервисе
 class ModelInfo(BaseModel):
     id: str
     feature_names: list[str]
+    input_type: Literal["features", "image_base64"] = "features"
 
 
 class ServiceInfo(BaseModel):
@@ -23,9 +26,20 @@ class FeatureValue(BaseModel):
 
 
 class ForwardRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     model_id: str = Field(examples=["dummy"])
     features: list[FeatureValue] = Field(
         description="Имена и значения признаков в порядке из feature_names в /info.",
+    )
+
+
+class ImageForwardRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    model_id: str = Field(examples=["smallresnet"])
+    image_base64: str = Field(
+        min_length=1,
+        max_length=4 * ((MAX_IMAGE_BYTES + 2) // 3),
+        description="JPEG или PNG в Base64, до 5 МиБ и 16 Мп.",
     )
 
 

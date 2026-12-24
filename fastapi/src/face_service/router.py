@@ -14,6 +14,7 @@ from face_service.models import (
     ExperimentResult,
     ForwardRequest,
     ForwardResponse,
+    ImageForwardRequest,
     ModelInfo,
     RegisteredUser,
     ServiceInfo,
@@ -46,11 +47,15 @@ def info() -> ServiceInfo:
     return ServiceInfo(
         name="Face Recognition",
         purpose=(
-            "Сравнение моделей на CelebA и предсказание identity по готовым признакам."
+            "Сравнение моделей на CelebA и предсказание identity по фотографии."
         ),
         input_format="json",
         models=[
-            ModelInfo(id=predictor.id, feature_names=predictor.feature_names)
+            ModelInfo(
+                id=predictor.id,
+                feature_names=predictor.feature_names,
+                input_type=predictor.input_type,
+            )
             for predictor in predictor_resolver.predictors.values()
         ],
     )
@@ -91,16 +96,13 @@ def auth_token(request: AuthCredentials) -> TokenResponse:
     "/forward",
     response_model=ForwardResponse,
     dependencies=[Depends(depends_jwt)],
-    summary="Предсказание по готовым признакам",
+    summary="Предсказание identity по фото или готовым признакам",
     tags=["models"],
 )
-def forward(request: ForwardRequest) -> ForwardResponse:
-    feature_names = [feature.name for feature in request.features]
-    predictor = predictor_resolver.resolve(request.model_id, feature_names)
-    feature_values = [feature.value for feature in request.features]
+def forward(request: ImageForwardRequest | ForwardRequest) -> ForwardResponse:
     return ForwardResponse(
         model_id=request.model_id,
-        identity=predictor.predict(feature_values),
+        identity=predictor_resolver.predict(request),
     )
 
 

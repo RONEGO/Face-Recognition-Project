@@ -66,6 +66,41 @@ docker compose up --build
 
 Пользователи и токены хранятся в памяти и сбрасываются при перезапуске.
 
+### Предсказание SmallResNet по фотографии
+
+`POST /forward` принимает JSON с `model_id: "smallresnet"` и полем `image_base64`
+с содержимым JPEG или PNG. Ответ содержит исходный `identity` CelebA из списка
+100 классов модели. Как и в ноутбуке, сервис переводит фото в RGB, меняет
+размер до 64 × 64 билинейной интерполяцией и применяет `pixel / 127.5 - 1`.
+
+Обученный [smallresnet_0.pt](fastapi/src/face_service/weights/smallresnet_0.pt)
+входит в репозиторий и Docker-образ. Это вариант без аугментации из запуска
+`20261209-155101-222416`. В чекпойнте сохранены веса и соответствие классов
+исходным ID. Метрики в таблице экспериментов относятся к запуску командного
+[ноутбука](notebooks/checkpoint_3/baseline_dl.ipynb) от 10 декабря.
+
+Для запроса из корня репозитория подставьте JWT из ответа `POST /auth/token`.
+
+```bash
+TOKEN='вставьте-свой-access_token'
+python3 -c '
+import base64, json
+from pathlib import Path
+photo = Path("data_sample/037704.jpg").read_bytes()
+print(json.dumps({"model_id": "smallresnet", "image_base64": base64.b64encode(photo).decode("ascii")}))
+' | curl -sS http://127.0.0.1:8000/forward \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @-
+```
+
+Ожидаемый ответ — `{"model_id":"smallresnet","identity":4035}`.
+Для `data_sample/040732.jpg` ожидаемый `identity` — `2046`. Оба значения
+получены в ноутбуке с тем же файлом весов. Проверка через API входит в тесты.
+
+```bash
+cd fastapi
+uv run --locked pytest -q
+```
+
 ## Особенности проекта
 
 - **Исследования.** Разбираем статьи по face recognition, воспроизводим описанные подходы и проверяем их в экспериментах.

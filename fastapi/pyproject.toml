@@ -9,7 +9,18 @@ dependencies = [
     "sqlalchemy>=2,<3",
     "alembic",
     "pyjwt>=2.10,<3",
+    "numpy>=2,<3",
+    "pillow>=12,<13",
+    "torch==2.11.0",
 ]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
