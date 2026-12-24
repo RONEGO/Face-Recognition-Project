@@ -126,6 +126,52 @@ cd fastapi
 uv run --locked --no-editable pytest -q
 ```
 
+#### Как повторить сверку с DL-ноутбуком
+
+В [baseline_dl.ipynb](notebooks/checkpoint_3/baseline_dl.ipynb) используйте
+определения `SmallResNet`, `from_jpeg`, `to_pixels` и `prepare_batch`.
+В ячейке ниже `root` указывает на корень репозитория. Для сравнения загрузите
+тот же файл весов, который использует API.
+
+```python
+from pathlib import Path
+
+root = next(p for p in (Path.cwd(), *Path.cwd().parents) if (p / "data_sample").is_dir())
+weights = root / "fastapi/src/face_service/weights/smallresnet_0.pt"
+checkpoint = torch.load(weights, map_location="cpu", weights_only=True)
+net = SmallResNet(len(checkpoint["identities"])).to(device).eval()
+net.load_state_dict(checkpoint["weights"])
+
+with torch.inference_mode():
+    for filename in ("037704.jpg", "040732.jpg"):
+        photo = from_jpeg((root / "data_sample" / filename).read_bytes())
+        pixels = to_pixels(photo, checkpoint["image_size"])
+        batch, _ = prepare_batch(torch.from_numpy(np.stack([pixels])), torch.tensor([0]))
+        label = net(batch).argmax(dim=1).item()
+        print(filename, checkpoint["identities"][label])
+```
+
+Ячейка выводит `037704.jpg 4035` и `040732.jpg 2046`. Эти же ID проверяет
+[тест маршрута](fastapi/tests/test_smallresnet.py) при запросе с JWT.
+
+#### Как зарегистрировать ещё одну обученную SmallResNet
+
+Сохраните чекпойнт из ноутбука с полями `weights`, `image_size` и `identities`
+в каталоге `fastapi/src/face_service/weights/`. Для варианта с аугментацией,
+например, файл ноутбука называется `smallresnet_1.pt`. После добавления файла
+зарегистрируйте его в [predictors.py](fastapi/src/face_service/predictors.py)
+под отдельным ID.
+
+```python
+augmented = SmallResNetPredictor(Path(__file__).with_name("weights") / "smallresnet_1.pt")
+augmented.id = "smallresnet-augmented"
+predictor_resolver.register(augmented)
+```
+
+После пересборки API новый ID появится в `GET /info`. Передайте его в
+`POST /forward` вместе с `image_base64` и сверьте результат в ноутбуке с
+этим же чекпойнтом.
+
 ### Запись результатов и страницы экспериментов
 
 Для `POST /experiments` передайте JWT из `POST /auth/token`. Пример содержит
