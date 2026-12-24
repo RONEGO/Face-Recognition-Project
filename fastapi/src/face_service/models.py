@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat
 
@@ -76,3 +76,16 @@ class ExperimentResult(ExperimentInfo):
     macro_f1: float
     accuracy: float
     roc_auc: float
+
+
+MetricValue = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
+
+
+class ExperimentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    model: str = Field(min_length=1, max_length=256)
+    augmentation: str = Field(min_length=1, max_length=256)
+    macro_f1: MetricValue
+    accuracy: MetricValue
+    roc_auc: MetricValue

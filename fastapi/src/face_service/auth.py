@@ -1,5 +1,6 @@
+import os
 from datetime import UTC, datetime, timedelta
-from secrets import token_bytes, token_urlsafe
+from secrets import token_urlsafe
 from typing import Protocol
 
 import jwt
@@ -21,7 +22,9 @@ class AuthTokenProtocol(Protocol):
 
 class AuthToken(AuthTokenProtocol):
     def __init__(self) -> None:
-        self.secret = token_bytes(32)
+        self.secret = os.environ["JWT_SECRET"].encode("utf-8")
+        if len(self.secret) < 32:
+            raise ValueError("JWT_SECRET must contain at least 32 bytes")
 
     def issue(self, username: str) -> str:
         return jwt.encode(
@@ -63,11 +66,12 @@ class AuthRepository:
         self.tokens[username] = token
         return token
 
-    def require_token(self, token: str) -> None:
+    def require_token(self, token: str) -> str:
         try:
             username = self.token.verify(token)
             if self.tokens.get(username) != token:
                 raise jwt.InvalidTokenError("Токен отсутствует в хранилище")
+            return username
         except jwt.InvalidTokenError as error:
             raise HTTPException(
                 status_code=401,

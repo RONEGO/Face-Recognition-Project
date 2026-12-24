@@ -49,14 +49,39 @@ data = pd.read_csv(csv_path)
 
 ## Запуск через Docker Compose
 
-Запустите Docker и выполните из корня репозитория.
+Из корня репозитория перейдите в `fastapi`. При первом запуске создайте локальный
+`.env` с двумя независимыми случайными секретами. Пример настроек находится
+в [`.env.example`](fastapi/.env.example). Для команд ниже нужны Docker Compose
+и Python 3.
 
 ```bash
 cd fastapi
-docker compose up --build
+(umask 077 && python3 - <<'PYENV'
+from pathlib import Path
+from secrets import token_hex
+
+with Path(".env").open("x") as env:
+    print("JWT_SECRET=" + token_hex(32), file=env)
+    print("POSTGRES_PASSWORD=" + token_hex(32), file=env)
+PYENV
+)
+docker compose up -d --build
 ```
 
-При старте контейнер применит миграции Alembic и запустит API. По умолчанию `DATA_DB=data.db`, и файл создаётся в рабочей папке контейнера `/data`, подключённой к тому `sqlite_data`. Файл `.env` для запуска не нужен.
+При последующих запусках используйте существующий `.env`. Порт по умолчанию —
+8000, его можно изменить через `API_PORT`. Compose запускает PostgreSQL и API
+отдельно. После готовности БД API применяет миграции и запускает Uvicorn.
+Миграция `0.01` создаёт таблицу и один раз загружает 12 результатов.
+Чтобы применить миграции вручную к работающей БД, выполните из `fastapi`.
+
+```bash
+docker compose exec -w /app api alembic upgrade head
+```
+
+Данные хранятся в именованном томе `postgres_data` и сохраняются при
+`docker compose down` и последующем `up`. Ранее созданные базы SQLite
+можно открыть при локальном запуске с `DATA_DB=/путь/к/data.db` и без
+`POSTGRES_HOST`. Существующий том SQLite автоматически в PostgreSQL не переносится.
 
 [Swagger UI](http://127.0.0.1:8000/docs):
 
@@ -98,7 +123,44 @@ print(json.dumps({"model_id": "smallresnet", "image_base64": base64.b64encode(ph
 
 ```bash
 cd fastapi
-uv run --locked pytest -q
+uv run --locked --no-editable pytest -q
+```
+
+### Запись результатов и страницы экспериментов
+
+Для `POST /experiments` передайте JWT из `POST /auth/token`. Пример содержит
+тестовые значения метрик. На пустой установке с 12 начальными результатами
+новая запись получит `id=13`.
+
+```bash
+curl -sS http://127.0.0.1:8000/experiments \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"model":"demo","augmentation":"none","accuracy":0.8,"macro_f1":0.7,"roc_auc":0.9}'
+```
+
+Пример ответа с кодом `201`.
+
+```json
+{"id":13,"model":"demo","augmentation":"none","macro_f1":0.7,"accuracy":0.8,"roc_auc":0.9}
+```
+
+`router.py` принимает тело по схеме `ExperimentCreate` из `models.py`.
+Через `Depends` маршрут получает логин из проверенного JWT (`auth.py`) и сессию
+SQLAlchemy (`db.py`). Функция `save_result` в `experiments.py` записывает
+ORM-объект в транзакции. После фиксации маршрут возвращает `ExperimentResult`
+с присвоенным БД идентификатором. Отсутствующий, неверный или просроченный
+токен даёт `401`, некорректные метрики — `422`.
+
+Результат можно прочитать через `GET /experiments/{id}/metrics`. Для
+отсутствующего ID сервис вернёт `404`. В списке `GET /experiments` сначала
+применяется точное совпадение `model`, затем сортировка по `id` и параметры
+`limit` и `offset`. Без совпадений ответ равен `[]`.
+
+```bash
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  'http://127.0.0.1:8000/experiments?model=SmallResNet&limit=1&offset=0'
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  'http://127.0.0.1:8000/experiments?model=SmallResNet&limit=1&offset=1'
 ```
 
 ## Особенности проекта
